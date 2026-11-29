@@ -11,6 +11,10 @@ class Configuracion(BaseSettings):
     pedido_minimo: float = Field(default=0, ge=0)
     max_lineas_pedido: int = Field(default=3, ge=1)
     monto_maximo_pedido: float = Field(default=200, gt=0)
+    timeout_segundos: float = Field(default=30, gt=0)
+    max_intentos: int = Field(default=3, ge=1)
+    espera_base: float = Field(default=1.0, ge=0)
+    espera_maxima: float = Field(default=20.0, ge=0)
 
 
 def cargar_configuracion() -> Configuracion:
