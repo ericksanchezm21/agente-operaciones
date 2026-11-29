@@ -1,5 +1,7 @@
 import json
+import logging
 import time
+import uuid
 
 from groq import Groq
 
@@ -11,6 +13,9 @@ from agente_operaciones.herramientas import (
     registrar_pedido,
 )
 from agente_operaciones.modelo import llamar_modelo
+
+
+logger = logging.getLogger("agente.conversacion")
 
 
 MENSAJE_DE_DISCULPA = (
@@ -115,8 +120,13 @@ class Agente:
         cliente: Groq | None = None,
         *,
         esperar=time.sleep,
+        conversacion_id: str | None = None,
     ):
         self.config = config
+        self.conversacion_id = (
+            conversacion_id if conversacion_id is not None else uuid.uuid4().hex[:8]
+        )
+        self._mensaje_numero = 0
         self.cliente = (
             cliente
             if cliente is not None
@@ -129,17 +139,24 @@ class Agente:
         self.esperar = esperar
         self.historial = [{"role": "system", "content": SYSTEM_PROMPT}]
 
-    def _llamar(self, **solicitud):
+    def _llamar(self, contexto, **solicitud):
         return llamar_modelo(
             self.cliente,
             self.config,
             esperar=self.esperar,
+            contexto=contexto,
             model=self.config.modelo,
             messages=self.historial,
             **solicitud,
         )
 
     def responder(self, mensaje: str) -> str:
+        self._mensaje_numero += 1
+        contexto = {
+            "conversacion_id": self.conversacion_id,
+            "mensaje_id": self._mensaje_numero,
+        }
+        logger.info("mensaje_recibido", extra=contexto)
         historial_anterior = self.historial.copy()
         pedido_registrado = False
         self.historial.append({"role": "user", "content": mensaje})
@@ -148,6 +165,7 @@ class Agente:
         try:
             while True:
                 respuesta = self._llamar(
+                    contexto=contexto,
                     tools=HERRAMIENTAS,
                     tool_choice="auto" if llamadas_herramienta < 2 else "none",
                 )
@@ -198,7 +216,24 @@ class Agente:
                                 json.loads(resultado).get("ok") is True
                             )
 
-                    print(f"[herramienta] {nombre} -> {resultado}")
+                    try:
+                        datos_resultado = json.loads(resultado)
+                    except (json.JSONDecodeError, TypeError):
+                        resultado_ok = False
+                    else:
+                        resultado_ok = (
+                            isinstance(datos_resultado, dict)
+                            and "error" not in datos_resultado
+                            and datos_resultado.get("ok", True) is True
+                        )
+                    logger.info(
+                        "herramienta_ejecutada",
+                        extra={
+                            **contexto,
+                            "herramienta": nombre,
+                            "resultado_ok": resultado_ok,
+                        },
+                    )
                     self.historial.append(
                         {
                             "role": "tool",
@@ -207,7 +242,11 @@ class Agente:
                         }
                     )
                     llamadas_herramienta += 1
-        except ErrorDelModelo:
+        except ErrorDelModelo as error:
+            logger.error(
+                "respuesta_degradada",
+                extra={**contexto, "error": type(error).__name__},
+            )
             if pedido_registrado:
                 self.historial.append(
                     {"role": "assistant", "content": MENSAJE_TRAS_PEDIDO}
