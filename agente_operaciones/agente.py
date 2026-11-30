@@ -6,7 +6,7 @@ import uuid
 from groq import Groq
 
 from agente_operaciones.config import Configuracion
-from agente_operaciones.errores import ErrorDelModelo
+from agente_operaciones.errores import ErrorDelModelo, RespuestaInvalida
 from agente_operaciones.herramientas import (
     _error,
     consultar_producto,
@@ -173,7 +173,11 @@ class Agente:
                 llamadas = mensaje_agente.tool_calls or []
 
                 if not llamadas:
-                    contenido = mensaje_agente.content or ""
+                    contenido = mensaje_agente.content
+                    if not isinstance(contenido, str) or not contenido.strip():
+                        raise RespuestaInvalida(
+                            "El modelo devolvió una respuesta final sin texto."
+                        )
                     self.historial.append({"role": "assistant", "content": contenido})
                     return contenido
 
