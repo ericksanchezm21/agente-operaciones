@@ -10,3 +10,5 @@
 - Antes de editar, explica qué vas a cambiar; no modifiques lo que ya funciona.
 - No modifiques `verificar_semana1.py`.
 - Las pruebas viven en `tests/`. Nunca llames a Groq real en una prueba: usa el cliente falso de `tests/falsos.py`.
+- Los registros usan `logging`, nunca `print`. Nunca registres claves, mensajes de clientes ni datos personales (nombres, teléfonos).
+- Los reintentos solo repiten la llamada al modelo, nunca lo que hizo una herramienta.

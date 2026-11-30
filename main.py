@@ -1,12 +1,31 @@
+import argparse
+import json
+
 from pydantic import ValidationError
 
 from agente_operaciones.agente import Agente
 from agente_operaciones.config import cargar_configuracion
+from agente_operaciones.diagnostico import diagnostico
+from agente_operaciones.registro import configurar_logging
 
 
 def main() -> None:
+    configurar_logging()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--salud", action="store_true")
+    argumentos = parser.parse_args()
+
     try:
         config = cargar_configuracion()
+        if argumentos.salud:
+            print(
+                json.dumps(
+                    diagnostico(config),
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return
         agente = Agente(config)
     except (ValidationError, AttributeError, TypeError, ValueError):
         print(

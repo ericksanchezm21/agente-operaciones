@@ -27,6 +27,14 @@ description: Úsala al crear, ampliar, corregir o revisar pruebas automatizadas 
 - En respuestas generadas por el modelo, evita depender de frases completas. Comprueba el resultado proporcionado por el cliente falso o indicadores semánticos estables; exige texto exacto solo cuando ese texto sea parte explícita del contrato.
 - En casos inválidos, comprueba el error esperado y que no ocurran efectos secundarios no deseados.
 
+## Pruebas de fallos
+- Para simular un fallo, pasa una excepción a `ClienteFalso` en lugar de una respuesta: `fallo_http(429)`, `fallo_de_red()` o `fallo_de_tiempo()`. Se
+lanza cuando le toca el turno.
+- Cada fallo consume una respuesta del cliente falso: tres fallos seguidos son tres respuestas.
+- Nunca esperes de verdad: pasa `esperar=lista.append` (o `lambda segundos: None`) y comprueba las esperas anotadas.
+- Comprueba cuántas llamadas hubo, qué mensaje recibió el cliente y que `herramientas.PEDIDOS` no tiene pedidos duplicados.
+- Para los registros usa `caplog` con `caplog.set_level(logging.INFO, logger="agente")` y comprueba los campos, no frases.
+
 ## Antes de terminar
 
 1. Ejecuta `uv run pytest` y revisa el resultado.
