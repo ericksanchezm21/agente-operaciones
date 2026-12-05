@@ -16,3 +16,7 @@ class ItemPedido(BaseModel):
 class Pedido(BaseModel):
     cliente: str = Field(min_length=1, max_length=80)
     items: list[ItemPedido] = Field(min_length=1)
+
+
+class SolicitudDeCotizacion(BaseModel):
+    items: list[ItemPedido] = Field(min_length=1)

@@ -1,17 +1,27 @@
 import json
 from agente_operaciones.catalogo import CATALOGO
 from agente_operaciones.config import Configuracion
-from agente_operaciones.modelos import Pedido
+from agente_operaciones.cotizacion import ErrorDeNegocio, calcular_cotizacion
+from agente_operaciones.modelos import Pedido, SolicitudDeCotizacion
 from pydantic import ValidationError
 
 
 PEDIDOS: list[dict] = []
 
+
 def _resultado(datos: dict) -> str:
     return json.dumps(datos, ensure_ascii=False)
 
+
 def _error(mensaje: str) -> str:
     return json.dumps({"error": mensaje}, ensure_ascii=False)
+
+
+def _mensaje_validacion(exc: ValidationError) -> str:
+    error = exc.errors(include_url=False)[0]
+    campo = ".".join(str(parte) for parte in error["loc"])
+    return f"Campo '{campo}': {error['msg']}"
+
 
 def consultar_producto(nombre: str) -> str:
     """Busca un producto por nombre y devuelve su precio y disponibilidad."""
@@ -29,42 +39,12 @@ def registrar_pedido(config: Configuracion, cliente: str, items: list[dict]) -> 
     try:
         pedido = Pedido.model_validate({"cliente": cliente, "items": items})
     except ValidationError as exc:
-        error = exc.errors(include_url=False)[0]
-        campo = ".".join(str(parte) for parte in error["loc"])
-        return _error(f"Campo '{campo}': {error['msg']}")
+        return _error(_mensaje_validacion(exc))
 
-    total = 0.0
-    for indice, item in enumerate(pedido.items):
-        producto = CATALOGO.get(item.producto_id)
-        if producto is None:
-            return _error(f"El producto '{item.producto_id}' no existe.")
-        if not producto.disponible:
-            return _error(f"El producto '{item.producto_id}' no está disponible.")
-        if item.cantidad > config.cantidad_maxima_por_item:
-            return _error(
-                f"El campo 'items.{indice}.cantidad' supera "
-                f"el máximo de {config.cantidad_maxima_por_item}."
-            )
-        total += producto.precio * item.cantidad
-
-    if total < config.pedido_minimo:
-        return _error(
-            f"El total del pedido ({total}) es inferior al mínimo de "
-            f"{config.pedido_minimo}."
-        )
-
-    productos_distintos = {item.producto_id for item in pedido.items}
-    if len(productos_distintos) > config.max_lineas_pedido:
-        return _error(
-            "El pedido excede el límite configurado para productos distintos "
-            f"({config.max_lineas_pedido})."
-        )
-
-    if total > config.monto_maximo_pedido:
-        return _error(
-            f"El total del pedido ({total}) supera el máximo de "
-            f"{config.monto_maximo_pedido}."
-        )
+    try:
+        cotizacion = calcular_cotizacion(config, pedido.items)
+    except ErrorDeNegocio as exc:
+        return _error(str(exc))
 
     numero = len(PEDIDOS) + 1
     PEDIDOS.append(
@@ -72,7 +52,32 @@ def registrar_pedido(config: Configuracion, cliente: str, items: list[dict]) -> 
             "numero": numero,
             "cliente": pedido.cliente,
             "items": [item.model_dump() for item in pedido.items],
-            "total": total,
+            "subtotal": cotizacion["subtotal"],
+            "descuento": cotizacion["descuento"],
+            "total": cotizacion["total"],
+            "estado": "registrado",
         }
     )
-    return _resultado({"ok": True, "pedido": numero, "total": total})
+    return _resultado(
+        {
+            "ok": True,
+            "pedido": numero,
+            "total": cotizacion["total"],
+            "descuento": cotizacion["descuento"],
+        }
+    )
+
+
+def cotizar_pedido(config: Configuracion, items: list[dict]) -> str:
+    """Valida y cotiza un pedido sin registrarlo."""
+    try:
+        solicitud = SolicitudDeCotizacion.model_validate({"items": items})
+    except ValidationError as exc:
+        return _error(_mensaje_validacion(exc))
+
+    try:
+        cotizacion = calcular_cotizacion(config, solicitud.items)
+    except ErrorDeNegocio as exc:
+        return _error(str(exc))
+
+    return _resultado({"ok": True, **cotizacion})
