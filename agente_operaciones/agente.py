@@ -10,6 +10,7 @@ from agente_operaciones.errores import ErrorDelModelo, RespuestaInvalida
 from agente_operaciones.herramientas import (
     _error,
     consultar_producto,
+    cotizar_pedido,
     registrar_pedido,
 )
 from agente_operaciones.modelo import llamar_modelo
@@ -46,6 +47,43 @@ HERRAMIENTAS = [
                     }
                 },
                 "required": ["nombre"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cotizar_pedido",
+            "description": (
+                "Calcula el subtotal, descuento y total de un pedido sin registrarlo. "
+                "Úsala cuando el cliente pregunte cuánto costaría un pedido o antes "
+                "de solicitar su confirmación."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "description": "Productos y cantidades que se desean cotizar.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "producto_id": {
+                                    "type": "string",
+                                    "description": "Identificador del producto en el catálogo.",
+                                },
+                                "cantidad": {
+                                    "type": "integer",
+                                    "description": "Cantidad solicitada del producto.",
+                                },
+                            },
+                            "required": ["producto_id", "cantidad"],
+                            "additionalProperties": False,
+                        },
+                    }
+                },
+                "required": ["items"],
                 "additionalProperties": False,
             },
         },
@@ -97,6 +135,8 @@ def ejecutar(config, nombre, argumentos):
     try:
         if nombre == "consultar_producto":
             return consultar_producto(**argumentos)
+        if nombre == "cotizar_pedido":
+            return cotizar_pedido(config, **argumentos)
         if nombre == "registrar_pedido":
             return registrar_pedido(config, **argumentos)
         return _error(f"La herramienta '{nombre}' no existe.")
@@ -108,8 +148,9 @@ SYSTEM_PROMPT = (
     "Eres el agente de operaciones de Suministros Norte. Mantén un tono amable y "
     "profesional. Utiliza las herramientas para consultar precios y disponibilidad "
     "en el catálogo y para registrar pedidos. No inventes productos, precios, "
-    "disponibilidad ni datos de pedidos. Antes de registrar un pedido, solicita y "
-    "obtén la confirmación explícita del cliente."
+    "disponibilidad, descuentos ni datos de pedidos. Antes de registrar un pedido, "
+    "usa cotizar_pedido, comunica el total al cliente y solicita su confirmación "
+    "explícita de ese total."
 )
 
 
