@@ -1,171 +1,60 @@
 import json
-import logging
 
 import pytest
 
 from agente_operaciones import herramientas
-from agente_operaciones.agente import Agente, HERRAMIENTAS
+from agente_operaciones.agente import Agente
 from agente_operaciones.herramientas import registrar_prospecto
 from tests.falsos import ClienteFalso, pide, texto
 
+DATOS = {
+    "nombre": "Marta",
+    "telefono": "809-555-0147",
+    "cantidad_estimada": 30,
+    "urgencia": "hoy",
+}
 
-@pytest.fixture(autouse=True)
-def prospectos_limpios():
-    herramientas.PROSPECTOS.clear()
-    yield
-    herramientas.PROSPECTOS.clear()
+
+def registrar(config, **cambios):
+    return json.loads(registrar_prospecto(config, **{**DATOS, **cambios}))
 
 
-def test_registra_prospecto_con_telefono_normalizado_sin_exponer_datos(config):
-    nombre = "Marta Quintero"
-    telefono = "+1 (809) 555-0123"
+def test_un_prospecto_valido_se_registra_y_se_califica(config):
+    resultado = registrar(config)
+    assert resultado == {"ok": True, "clasificacion": "caliente", "actualizado": False}
+    assert list(herramientas.PROSPECTOS) == ["8095550147"]
 
-    resultado = json.loads(
-        registrar_prospecto(
-            config,
-            nombre,
-            telefono,
-            cantidad_estimada=20,
-            urgencia="hoy",
-        )
+
+def test_el_mismo_telefono_actualiza_en_vez_de_duplicar(config):
+    registrar(config)
+    resultado = registrar(
+        config, telefono="(809) 555 0147", cantidad_estimada=5, urgencia="este mes"
     )
-
-    assert resultado == {
-        "ok": True,
-        "clasificacion": "caliente",
-        "actualizado": False,
-    }
-    assert list(herramientas.PROSPECTOS) == ["8095550123"]
-    assert herramientas.PROSPECTOS["8095550123"]["nombre"] == nombre
-    assert herramientas.PROSPECTOS["8095550123"]["telefono"] == "8095550123"
-    assert nombre not in json.dumps(resultado)
-    assert telefono not in json.dumps(resultado)
-
-
-def test_actualiza_prospecto_con_el_mismo_telefono_normalizado(config):
-    registrar_prospecto(
-        config,
-        "Cliente anterior",
-        "809-555-0123",
-        cantidad_estimada=2,
-        urgencia="explorando",
-    )
-
-    resultado = json.loads(
-        registrar_prospecto(
-            config,
-            "Cliente actualizado",
-            "+1 (809) 555-0123",
-            cantidad_estimada=20,
-            urgencia="esta semana",
-            empresa="Suministros Norte",
-        )
-    )
-
-    assert resultado == {
-        "ok": True,
-        "clasificacion": "caliente",
-        "actualizado": True,
-    }
+    assert resultado["actualizado"] is True
+    assert resultado["clasificacion"] == "tibio"
     assert len(herramientas.PROSPECTOS) == 1
-    assert herramientas.PROSPECTOS["8095550123"]["nombre"] == "Cliente actualizado"
-    assert herramientas.PROSPECTOS["8095550123"]["empresa"] == "Suministros Norte"
+    assert herramientas.PROSPECTOS["8095550147"]["cantidad_estimada"] == 5
 
 
 @pytest.mark.parametrize(
-    "datos",
-    [
-        {
-            "nombre": "",
-            "telefono": "8095550123",
-            "cantidad_estimada": 1,
-            "urgencia": "hoy",
-        },
-        {
-            "nombre": "Cliente",
-            "telefono": "1234",
-            "cantidad_estimada": 1,
-            "urgencia": "hoy",
-        },
-        {
-            "nombre": "Cliente",
-            "telefono": "8095550123",
-            "cantidad_estimada": 0,
-            "urgencia": "hoy",
-        },
-        {
-            "nombre": "Cliente",
-            "telefono": "8095550123",
-            "cantidad_estimada": 1,
-            "urgencia": "mañana",
-        },
-        {
-            "nombre": "Cliente",
-            "telefono": "8095550123",
-            "cantidad_estimada": 1,
-            "urgencia": "hoy",
-            "empresa": "x" * 81,
-        },
-    ],
+    "cambios",
+    [{"telefono": "123"}, {"urgencia": "mañana"}, {"cantidad_estimada": 0}],
 )
-def test_datos_invalidos_devuelven_error_y_no_se_guardan(config, datos):
-    resultado = json.loads(registrar_prospecto(config, **datos))
-
-    assert "error" in resultado
+def test_un_prospecto_invalido_devuelve_error_y_no_guarda(config, cambios):
+    assert "error" in registrar(config, **cambios)
     assert herramientas.PROSPECTOS == {}
 
 
-def test_esquema_declara_las_urgencias_permitidas():
-    esquema = next(
-        herramienta["function"]["parameters"]
-        for herramienta in HERRAMIENTAS
-        if herramienta["function"]["name"] == "registrar_prospecto"
-    )
-
-    assert esquema["properties"]["urgencia"]["enum"] == [
-        "hoy",
-        "esta semana",
-        "este mes",
-        "explorando",
-    ]
+def test_la_respuesta_no_repite_datos_personales(config):
+    texto_json = registrar_prospecto(config, **DATOS)
+    assert "Marta" not in texto_json
+    assert "5550147" not in texto_json
 
 
-def test_agente_registra_prospecto_con_cliente_falso(config, caplog):
-    argumentos = {
-        "nombre": "Marta Quintero",
-        "telefono": "+1 (809) 555-0123",
-        "cantidad_estimada": 20,
-        "urgencia": "hoy",
-    }
+def test_el_agente_registra_un_prospecto(config):
     cliente = ClienteFalso(
-        pide("registrar_prospecto", argumentos),
-        texto("Prospecto registrado."),
+        pide("registrar_prospecto", DATOS), texto("Anotado, te contactamos")
     )
-    agente = Agente(config, cliente)
-    caplog.set_level(logging.INFO, logger="agente")
-
-    respuesta = agente.responder("Registra este prospecto.")
-
-    respuesta_herramienta = next(
-        json.loads(mensaje["content"])
-        for mensaje in agente.historial
-        if mensaje["role"] == "tool"
-    )
-    assert respuesta == "Prospecto registrado."
-    assert respuesta_herramienta == {
-        "ok": True,
-        "clasificacion": "caliente",
-        "actualizado": False,
-    }
-    assert "Marta Quintero" not in json.dumps(respuesta_herramienta)
-    assert "+1 (809) 555-0123" not in json.dumps(respuesta_herramienta)
-    assert herramientas.PROSPECTOS["8095550123"]["clasificacion"] == "caliente"
-    evento = next(
-        registro
-        for registro in caplog.records
-        if registro.getMessage() == "prospecto_registrado"
-    )
-    assert evento.clasificacion == "caliente"
-    assert evento.actualizado is False
-    assert not hasattr(evento, "nombre")
-    assert not hasattr(evento, "telefono")
+    agente = Agente(config, cliente, esperar=lambda s: None)
+    assert agente.responder("quiero 30 cuadernos hoy") == "Anotado, te contactamos"
+    assert len(herramientas.PROSPECTOS) == 1

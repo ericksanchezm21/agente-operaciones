@@ -14,3 +14,10 @@ def pedidos_limpios():
     herramientas.PEDIDOS.clear()
     yield
     herramientas.PEDIDOS.clear()
+
+@pytest.fixture(autouse=True)
+def prospectos_limpios():
+    """Cada prueba empieza sin prospectos registrados."""
+    herramientas.PROSPECTOS.clear()
+    yield
+    herramientas.PROSPECTOS.clear()
