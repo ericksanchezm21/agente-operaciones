@@ -12,6 +12,7 @@ from agente_operaciones.herramientas import (
     consultar_producto,
     cotizar_pedido,
     registrar_pedido,
+    registrar_prospecto,
 )
 from agente_operaciones.modelo import llamar_modelo
 
@@ -91,6 +92,49 @@ HERRAMIENTAS = [
     {
         "type": "function",
         "function": {
+            "name": "registrar_prospecto",
+            "description": (
+                "Registra o actualiza un prospecto y lo clasifica según su urgencia "
+                "y cantidad estimada de compra."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "nombre": {
+                        "type": "string",
+                        "description": "Nombre del prospecto.",
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "description": "Teléfono de contacto del prospecto.",
+                    },
+                    "cantidad_estimada": {
+                        "type": "integer",
+                        "description": "Cantidad estimada de compra.",
+                    },
+                    "urgencia": {
+                        "type": "string",
+                        "enum": ["hoy", "esta semana", "este mes", "explorando"],
+                        "description": "Urgencia indicada por el prospecto.",
+                    },
+                    "empresa": {
+                        "type": "string",
+                        "description": "Empresa del prospecto, si la proporciona.",
+                    },
+                },
+                "required": [
+                    "nombre",
+                    "telefono",
+                    "cantidad_estimada",
+                    "urgencia",
+                ],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "registrar_pedido",
             "description": (
                 "Registra un pedido de productos. Úsala únicamente después de que "
@@ -137,6 +181,8 @@ def ejecutar(config, nombre, argumentos):
             return consultar_producto(**argumentos)
         if nombre == "cotizar_pedido":
             return cotizar_pedido(config, **argumentos)
+        if nombre == "registrar_prospecto":
+            return registrar_prospecto(config, **argumentos)
         if nombre == "registrar_pedido":
             return registrar_pedido(config, **argumentos)
         return _error(f"La herramienta '{nombre}' no existe.")

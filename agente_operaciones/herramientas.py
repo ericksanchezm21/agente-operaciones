@@ -1,12 +1,21 @@
 import json
+import logging
+
 from agente_operaciones.catalogo import CATALOGO
 from agente_operaciones.config import Configuracion
 from agente_operaciones.cotizacion import ErrorDeNegocio, calcular_cotizacion
-from agente_operaciones.modelos import Pedido, SolicitudDeCotizacion
+from agente_operaciones.modelos import (
+    Pedido,
+    Prospecto,
+    SolicitudDeCotizacion,
+)
+from agente_operaciones.prospectos import calificar_prospecto
 from pydantic import ValidationError
 
 
 PEDIDOS: list[dict] = []
+PROSPECTOS: dict[str, dict] = {}
+logger = logging.getLogger("agente")
 
 
 def _resultado(datos: dict) -> str:
@@ -81,3 +90,45 @@ def cotizar_pedido(config: Configuracion, items: list[dict]) -> str:
         return _error(str(exc))
 
     return _resultado({"ok": True, **cotizacion})
+
+
+def registrar_prospecto(
+    config: Configuracion,
+    nombre: str,
+    telefono: str,
+    cantidad_estimada: int,
+    urgencia: str,
+    empresa: str | None = None,
+) -> str:
+    """Valida, clasifica y registra un prospecto sin exponer sus datos personales."""
+    try:
+        prospecto = Prospecto.model_validate(
+            {
+                "nombre": nombre,
+                "telefono": telefono,
+                "cantidad_estimada": cantidad_estimada,
+                "urgencia": urgencia,
+                "empresa": empresa,
+            }
+        )
+    except ValidationError as exc:
+        return _error(_mensaje_validacion(exc))
+
+    clasificacion = calificar_prospecto(config, prospecto)
+    actualizado = prospecto.telefono in PROSPECTOS
+    PROSPECTOS[prospecto.telefono] = {
+        **prospecto.model_dump(),
+        "clasificacion": clasificacion,
+    }
+
+    logger.info(
+        "prospecto_registrado",
+        extra={"clasificacion": clasificacion, "actualizado": actualizado},
+    )
+    return _resultado(
+        {
+            "ok": True,
+            "clasificacion": clasificacion,
+            "actualizado": actualizado,
+        }
+    )
