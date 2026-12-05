@@ -15,6 +15,12 @@ class Configuracion(BaseSettings):
     max_intentos: int = Field(default=3, ge=1)
     espera_base: float = Field(default=1.0, ge=0)
     espera_maxima: float = Field(default=20.0, ge=0)
+    descuento_nivel_1_desde: float = Field(default=100, gt=0)
+    descuento_nivel_1: float = Field(default=0.05, ge=0, le=1)
+    descuento_nivel_2_desde: float = Field(default=150, gt=0)
+    descuento_nivel_2: float = Field(default=0.10, ge=0, le=1)
+    cantidad_prospecto_caliente: int = Field(default=20, ge=1)
+    stock_bajo: int = Field(default=10, ge=0)
 
 
 def cargar_configuracion() -> Configuracion:
