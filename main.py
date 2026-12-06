@@ -7,6 +7,7 @@ from agente_operaciones.agente import Agente
 from agente_operaciones.config import cargar_configuracion
 from agente_operaciones.diagnostico import diagnostico
 from agente_operaciones.registro import configurar_logging
+from agente_operaciones.reportes import comando_de_operador
 
 
 def main() -> None:
@@ -44,6 +45,10 @@ def main() -> None:
         if mensaje.strip().lower() == "salir":
             print("Hasta luego.")
             return
+        respuesta_operador = comando_de_operador(config, mensaje)
+        if respuesta_operador is not None:
+            print(f"Agente: {respuesta_operador}")
+            continue
         print(f"Agente: {agente.responder(mensaje)}")
 
 
