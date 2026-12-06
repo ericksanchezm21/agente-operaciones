@@ -1,6 +1,6 @@
 import pytest
 
-from agente_operaciones import herramientas
+from agente_operaciones import herramientas, inventario
 from agente_operaciones.config import Configuracion
 
 @pytest.fixture
@@ -21,3 +21,10 @@ def prospectos_limpios():
     herramientas.PROSPECTOS.clear()
     yield
     herramientas.PROSPECTOS.clear()
+
+@pytest.fixture(autouse=True)
+def inventario_limpio():
+    """Cada prueba empieza con el inventario inicial."""
+    inventario.reiniciar()
+    yield
+    inventario.reiniciar()

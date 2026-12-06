@@ -4,6 +4,7 @@ import logging
 from agente_operaciones.catalogo import CATALOGO
 from agente_operaciones.config import Configuracion
 from agente_operaciones.cotizacion import ErrorDeNegocio, calcular_cotizacion
+from agente_operaciones.inventario import descontar, faltante
 from agente_operaciones.modelos import (
     Pedido,
     Prospecto,
@@ -55,6 +56,11 @@ def registrar_pedido(config: Configuracion, cliente: str, items: list[dict]) -> 
     except ErrorDeNegocio as exc:
         return _error(str(exc))
 
+    mensaje_faltante = faltante(pedido.items)
+    if mensaje_faltante is not None:
+        return _error(mensaje_faltante)
+
+    descontar(pedido.items)
     numero = len(PEDIDOS) + 1
     PEDIDOS.append(
         {
