@@ -25,6 +25,16 @@ class SolicitudDeCotizacion(BaseModel):
     items: list[ItemPedido] = Field(min_length=1)
 
 
+class ConsultaDePedido(BaseModel):
+    numero: int = Field(ge=1)
+    cliente: str = Field(min_length=1, max_length=80)
+
+    @field_validator("cliente", mode="before")
+    @classmethod
+    def normalizar_cliente(cls, cliente: object) -> object:
+        return cliente.strip() if isinstance(cliente, str) else cliente
+
+
 class Prospecto(BaseModel):
     nombre: str = Field(min_length=1, max_length=80)
     telefono: str

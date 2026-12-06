@@ -4,8 +4,10 @@ import logging
 from agente_operaciones.catalogo import CATALOGO
 from agente_operaciones.config import Configuracion
 from agente_operaciones.cotizacion import ErrorDeNegocio, calcular_cotizacion
-from agente_operaciones.inventario import descontar, faltante
+from agente_operaciones.inventario import descontar, devolver, faltante
 from agente_operaciones.modelos import (
+    ConsultaDePedido,
+    ItemPedido,
     Pedido,
     Prospecto,
     SolicitudDeCotizacion,
@@ -31,6 +33,18 @@ def _mensaje_validacion(exc: ValidationError) -> str:
     error = exc.errors(include_url=False)[0]
     campo = ".".join(str(parte) for parte in error["loc"])
     return f"Campo '{campo}': {error['msg']}"
+
+
+def _buscar_pedido(consulta: ConsultaDePedido) -> dict | None:
+    cliente_buscado = consulta.cliente.casefold()
+    for pedido in PEDIDOS:
+        cliente_guardado = pedido["cliente"]
+        if (
+            pedido["numero"] == consulta.numero
+            and cliente_guardado.strip().casefold() == cliente_buscado
+        ):
+            return pedido
+    return None
 
 
 def consultar_producto(nombre: str) -> str:
@@ -79,6 +93,85 @@ def registrar_pedido(config: Configuracion, cliente: str, items: list[dict]) -> 
             "pedido": numero,
             "total": cotizacion["total"],
             "descuento": cotizacion["descuento"],
+        }
+    )
+
+
+def estado_pedido(numero: int, cliente: str) -> str:
+    """Consulta el estado de un pedido que pertenece al cliente indicado."""
+    try:
+        consulta = ConsultaDePedido.model_validate(
+            {"numero": numero, "cliente": cliente}
+        )
+    except ValidationError as exc:
+        return _error(_mensaje_validacion(exc))
+
+    pedido = _buscar_pedido(consulta)
+    if pedido is None:
+        return _error(
+            "No encuentro un pedido con ese número a nombre de ese cliente."
+        )
+
+    logger.info(
+        "pedido_consultado",
+        extra={"numero_pedido": consulta.numero, "estado": pedido["estado"]},
+    )
+    return _resultado(
+        {
+            "ok": True,
+            "pedido": pedido["numero"],
+            "estado": pedido["estado"],
+            "total": pedido["total"],
+        }
+    )
+
+
+def cancelar_pedido(numero: int, cliente: str) -> str:
+    """Cancela un pedido registrado y devuelve sus unidades al inventario."""
+    try:
+        consulta = ConsultaDePedido.model_validate(
+            {"numero": numero, "cliente": cliente}
+        )
+    except ValidationError as exc:
+        return _error(_mensaje_validacion(exc))
+
+    pedido = _buscar_pedido(consulta)
+    if pedido is None:
+        return _error(
+            "No encuentro un pedido con ese número a nombre de ese cliente."
+        )
+
+    if pedido["estado"] == "cancelado":
+        logger.info(
+            "pedido_ya_cancelado",
+            extra={"numero_pedido": consulta.numero},
+        )
+        return _resultado(
+            {
+                "ok": True,
+                "pedido": pedido["numero"],
+                "estado": pedido["estado"],
+                "ya_estaba_cancelado": True,
+            }
+        )
+
+    if pedido["estado"] != "registrado":
+        return _error(
+            f"El pedido ya no se puede cancelar porque está '{pedido['estado']}'."
+        )
+
+    items = [ItemPedido.model_validate(item) for item in pedido["items"]]
+    devolver(items)
+    pedido["estado"] = "cancelado"
+    logger.info(
+        "pedido_cancelado",
+        extra={"numero_pedido": consulta.numero},
+    )
+    return _resultado(
+        {
+            "ok": True,
+            "pedido": pedido["numero"],
+            "estado": pedido["estado"],
         }
     )
 

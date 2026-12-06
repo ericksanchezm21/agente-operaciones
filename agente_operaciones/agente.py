@@ -9,8 +9,10 @@ from agente_operaciones.config import Configuracion
 from agente_operaciones.errores import ErrorDelModelo, RespuestaInvalida
 from agente_operaciones.herramientas import (
     _error,
+    cancelar_pedido,
     consultar_producto,
     cotizar_pedido,
+    estado_pedido,
     registrar_pedido,
     registrar_prospecto,
 )
@@ -30,6 +32,62 @@ MENSAJE_TRAS_PEDIDO = (
 
 
 HERRAMIENTAS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "estado_pedido",
+            "description": (
+                "Consulta el estado de un pedido. Solicita siempre el número de "
+                "pedido y el nombre del cliente."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "numero": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Número del pedido.",
+                    },
+                    "cliente": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Nombre del cliente titular del pedido.",
+                    },
+                },
+                "required": ["numero", "cliente"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cancelar_pedido",
+            "description": (
+                "Cancela un pedido registrado. Solicita siempre el número de "
+                "pedido y el nombre del cliente."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "numero": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Número del pedido.",
+                    },
+                    "cliente": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Nombre del cliente titular del pedido.",
+                    },
+                },
+                "required": ["numero", "cliente"],
+                "additionalProperties": False,
+            },
+        },
+    },
     {
         "type": "function",
         "function": {
@@ -185,6 +243,10 @@ def ejecutar(config, nombre, argumentos):
             return registrar_prospecto(config, **argumentos)
         if nombre == "registrar_pedido":
             return registrar_pedido(config, **argumentos)
+        if nombre == "estado_pedido":
+            return estado_pedido(**argumentos)
+        if nombre == "cancelar_pedido":
+            return cancelar_pedido(**argumentos)
         return _error(f"La herramienta '{nombre}' no existe.")
     except (TypeError, AttributeError) as exc:
         return _error(f"Argumentos incorrectos para '{nombre}': {exc}")
@@ -193,10 +255,12 @@ def ejecutar(config, nombre, argumentos):
 SYSTEM_PROMPT = (
     "Eres el agente de operaciones de Suministros Norte. Mantén un tono amable y "
     "profesional. Utiliza las herramientas para consultar precios y disponibilidad "
-    "en el catálogo y para registrar pedidos. No inventes productos, precios, "
-    "disponibilidad, descuentos ni datos de pedidos. Antes de registrar un pedido, "
-    "usa cotizar_pedido, comunica el total al cliente y solicita su confirmación "
-    "explícita de ese total."
+    "en el catálogo, registrar pedidos, consultar su estado y cancelarlos. No "
+    "inventes productos, precios, disponibilidad, descuentos ni datos de pedidos. "
+    "Antes de registrar un pedido, usa cotizar_pedido, comunica el total al cliente "
+    "y solicita su confirmación explícita de ese total. Para consultar o cancelar "
+    "un pedido, solicita siempre el número de pedido y el nombre del cliente; no "
+    "intentes la operación si falta cualquiera de esos datos."
 )
 
 
