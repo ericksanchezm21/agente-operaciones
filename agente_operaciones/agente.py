@@ -371,6 +371,7 @@ class Agente:
                                 json.loads(resultado).get("ok") is True
                             )
 
+                    campos_resultado = {}
                     try:
                         datos_resultado = json.loads(resultado)
                     except (json.JSONDecodeError, TypeError):
@@ -381,12 +382,19 @@ class Agente:
                             and "error" not in datos_resultado
                             and datos_resultado.get("ok", True) is True
                         )
+                        if isinstance(datos_resultado, dict):
+                            campos_resultado = {
+                                campo: datos_resultado[campo]
+                                for campo in ("clasificacion", "pedido", "estado")
+                                if campo in datos_resultado
+                            }
                     logger.info(
                         "herramienta_ejecutada",
                         extra={
                             **contexto,
                             "herramienta": nombre,
                             "resultado_ok": resultado_ok,
+                            **campos_resultado,
                         },
                     )
                     self.historial.append(
