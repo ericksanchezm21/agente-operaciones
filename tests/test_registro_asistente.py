@@ -141,19 +141,107 @@ def test_todos_los_registros_incluyen_ids_de_contexto(config, caplog):
         ClienteFalso(
             pide("consultar_producto", {"nombre": "cuaderno"}),
             texto("Consulta completada."),
+            pide(
+                "cotizar_pedido",
+                {
+                    "items": [
+                        {"producto_id": "cuaderno-a4", "cantidad": 2}
+                    ],
+                    "cliente": "Cliente Contexto",
+                },
+            ),
+            texto("Cotización completada."),
+            pide(
+                "registrar_pedido",
+                {
+                    "cliente": "Cliente Contexto",
+                    "items": [{"producto_id": "cuaderno-a4", "cantidad": 2}],
+                },
+            ),
+            texto("Pedido registrado."),
+            pide(
+                "registrar_prospecto",
+                {
+                    "nombre": "Prospecto Contexto",
+                    "telefono": "809-555-0198",
+                    "cantidad_estimada": 20,
+                    "urgencia": "hoy",
+                },
+            ),
+            texto("Prospecto registrado."),
+            pide(
+                "estado_pedido",
+                {"numero": 1, "cliente": "Cliente Contexto"},
+            ),
+            texto("Estado consultado."),
+            pide(
+                "cancelar_pedido",
+                {"numero": 1, "cliente": "Cliente Contexto"},
+            ),
+            texto("Pedido cancelado."),
         ),
         conversacion_id=conversacion_id,
         esperar=lambda s: None,
     )
 
-    agente.responder("Consulta un cuaderno.")
+    for mensaje in (
+        "Consulta un cuaderno.",
+        "Cotiza dos cuadernos.",
+        "Registra el pedido confirmado.",
+        "Registra un prospecto.",
+        "Consulta el pedido.",
+        "Cancela el pedido.",
+    ):
+        agente.responder(mensaje)
 
     registros = _registros_agente(caplog)
-    assert registros
-    assert all(
-        registro.conversacion_id == conversacion_id for registro in registros
+    eventos_herramienta = [
+        registro
+        for registro in registros
+        if registro.getMessage() == "herramienta_ejecutada"
+    ]
+    nombres_esperados = [
+        "consultar_producto",
+        "cotizar_pedido",
+        "registrar_pedido",
+        "registrar_prospecto",
+        "estado_pedido",
+        "cancelar_pedido",
+    ]
+    assert [registro.herramienta for registro in eventos_herramienta] == (
+        nombres_esperados
     )
-    assert all(registro.mensaje_id == 1 for registro in registros)
+    assert all(registro.resultado_ok is True for registro in eventos_herramienta)
+    assert len(eventos_herramienta) == len(nombres_esperados)
+    mensaje_esperado = 0
+    registros_sin_contexto_correcto = []
+    for registro in registros:
+        if registro.getMessage() == "mensaje_recibido":
+            mensaje_esperado += 1
+        if (
+            getattr(registro, "conversacion_id", None) != conversacion_id
+            or getattr(registro, "mensaje_id", None) != mensaje_esperado
+        ):
+            registros_sin_contexto_correcto.append(
+                (
+                    registro.getMessage(),
+                    getattr(registro, "conversacion_id", None),
+                    getattr(registro, "mensaje_id", None),
+                    mensaje_esperado,
+                )
+            )
+    assert registros_sin_contexto_correcto == []
+    for mensaje_id, nombre in enumerate(nombres_esperados, start=1):
+        registros_del_mensaje = [
+            registro
+            for registro in registros
+            if getattr(registro, "mensaje_id", None) == mensaje_id
+        ]
+        assert any(
+            registro.getMessage() == "herramienta_ejecutada"
+            and registro.herramienta == nombre
+            for registro in registros_del_mensaje
+        )
 
 
 def test_formato_json_permite_clasificacion_y_descarta_telefono(caplog):

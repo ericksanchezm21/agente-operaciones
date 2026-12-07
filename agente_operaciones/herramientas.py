@@ -1,5 +1,4 @@
 import json
-import logging
 
 from agente_operaciones.catalogo import CATALOGO
 from agente_operaciones.config import Configuracion
@@ -18,7 +17,6 @@ from pydantic import ValidationError
 
 PEDIDOS: list[dict] = []
 PROSPECTOS: dict[str, dict] = {}
-logger = logging.getLogger("agente")
 
 
 def _resultado(datos: dict) -> str:
@@ -127,10 +125,6 @@ def estado_pedido(numero: int, cliente: str) -> str:
             "No encuentro un pedido con ese número a nombre de ese cliente."
         )
 
-    logger.info(
-        "pedido_consultado",
-        extra={"numero_pedido": consulta.numero, "estado": pedido["estado"]},
-    )
     return _resultado(
         {
             "ok": True,
@@ -157,10 +151,6 @@ def cancelar_pedido(numero: int, cliente: str) -> str:
         )
 
     if pedido["estado"] == "cancelado":
-        logger.info(
-            "pedido_ya_cancelado",
-            extra={"numero_pedido": consulta.numero},
-        )
         return _resultado(
             {
                 "ok": True,
@@ -178,10 +168,6 @@ def cancelar_pedido(numero: int, cliente: str) -> str:
     items = [ItemPedido.model_validate(item) for item in pedido["items"]]
     devolver(items)
     pedido["estado"] = "cancelado"
-    logger.info(
-        "pedido_cancelado",
-        extra={"numero_pedido": consulta.numero},
-    )
     return _resultado(
         {
             "ok": True,
@@ -250,10 +236,6 @@ def registrar_prospecto(
         "clasificacion": clasificacion,
     }
 
-    logger.info(
-        "prospecto_registrado",
-        extra={"clasificacion": clasificacion, "actualizado": actualizado},
-    )
     return _resultado(
         {
             "ok": True,

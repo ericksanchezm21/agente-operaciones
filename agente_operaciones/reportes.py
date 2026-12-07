@@ -29,7 +29,7 @@ def resumen_del_dia(config: Configuracion) -> dict:
         },
         "ventas": ventas,
         "descuentos": descuentos,
-        "ticket_promedio": ventas / len(pedidos_activos) if pedidos_activos else 0.0,
+        "ticket_promedio": round(ventas / len(pedidos_activos), 2) if pedidos_activos else 0.0,
         "stock_bajo": [
             {"producto_id": producto_id, "stock": stock}
             for producto_id, stock in inventario.INVENTARIO.items()
