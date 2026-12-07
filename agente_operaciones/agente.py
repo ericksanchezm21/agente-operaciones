@@ -116,8 +116,9 @@ HERRAMIENTAS = [
             "name": "cotizar_pedido",
             "description": (
                 "Calcula el subtotal, descuento y total de un pedido sin registrarlo. "
-                "Úsala cuando el cliente pregunte cuánto costaría un pedido o antes "
-                "de solicitar su confirmación."
+                "Incluye el nombre del cliente si está disponible para aplicar el "
+                "descuento por frecuencia. Úsala cuando pregunte cuánto costaría un "
+                "pedido o antes de solicitar su confirmación."
             ),
             "parameters": {
                 "type": "object",
@@ -140,7 +141,13 @@ HERRAMIENTAS = [
                             "required": ["producto_id", "cantidad"],
                             "additionalProperties": False,
                         },
-                    }
+                    },
+                    "cliente": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Nombre del cliente, si se conoce.",
+                    },
                 },
                 "required": ["items"],
                 "additionalProperties": False,
@@ -258,9 +265,11 @@ SYSTEM_PROMPT = (
     "en el catálogo, registrar pedidos, consultar su estado y cancelarlos. No "
     "inventes productos, precios, disponibilidad, descuentos ni datos de pedidos. "
     "Antes de registrar un pedido, usa cotizar_pedido, comunica el total al cliente "
-    "y solicita su confirmación explícita de ese total. Para consultar o cancelar "
-    "un pedido, solicita siempre el número de pedido y el nombre del cliente; no "
-    "intentes la operación si falta cualquiera de esos datos."
+    "y solicita su confirmación explícita de ese total. Al cotizar, incluye el "
+    "nombre del cliente si está disponible para aplicar el descuento por frecuencia. "
+    "Para consultar o cancelar un pedido, solicita siempre el número de pedido y "
+    "el nombre del cliente; no intentes la operación si falta cualquiera de esos "
+    "datos."
 )
 
 

@@ -15,7 +15,12 @@ def _porcentaje_descuento(config: Configuracion, subtotal: float) -> float:
     return 0.0
 
 
-def calcular_cotizacion(config: Configuracion, items: list[ItemPedido]) -> dict:
+def calcular_cotizacion(
+    config: Configuracion,
+    items: list[ItemPedido],
+    *,
+    cliente_frecuente: bool = False,
+) -> dict:
     """Aplica las reglas del negocio y calcula el precio. No registra nada."""
     productos_distintos = {item.producto_id for item in items}
     if len(productos_distintos) > config.max_lineas_pedido:
@@ -66,6 +71,8 @@ def calcular_cotizacion(config: Configuracion, items: list[ItemPedido]) -> dict:
         )
 
     descuento_pct = _porcentaje_descuento(config, subtotal)
+    if cliente_frecuente:
+        descuento_pct += config.descuento_cliente_frecuente
     descuento = round(subtotal * descuento_pct, 2)
     total = round(subtotal - descuento, 2)
     return {

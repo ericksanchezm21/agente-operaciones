@@ -47,6 +47,16 @@ def _buscar_pedido(consulta: ConsultaDePedido) -> dict | None:
     return None
 
 
+def _es_cliente_frecuente(config: Configuracion, cliente: str) -> bool:
+    cliente_buscado = cliente.strip().casefold()
+    pedidos_previos = sum(
+        pedido["estado"] != "cancelado"
+        and pedido["cliente"].strip().casefold() == cliente_buscado
+        for pedido in PEDIDOS
+    )
+    return pedidos_previos >= config.pedidos_para_cliente_frecuente
+
+
 def consultar_producto(nombre: str) -> str:
     """Busca un producto por nombre y devuelve su precio y disponibilidad."""
     buscado = nombre.strip().lower()
@@ -65,8 +75,13 @@ def registrar_pedido(config: Configuracion, cliente: str, items: list[dict]) -> 
     except ValidationError as exc:
         return _error(_mensaje_validacion(exc))
 
+    cliente_frecuente = _es_cliente_frecuente(config, pedido.cliente)
     try:
-        cotizacion = calcular_cotizacion(config, pedido.items)
+        cotizacion = calcular_cotizacion(
+            config,
+            pedido.items,
+            cliente_frecuente=cliente_frecuente,
+        )
     except ErrorDeNegocio as exc:
         return _error(str(exc))
 
@@ -176,15 +191,30 @@ def cancelar_pedido(numero: int, cliente: str) -> str:
     )
 
 
-def cotizar_pedido(config: Configuracion, items: list[dict]) -> str:
+def cotizar_pedido(
+    config: Configuracion,
+    items: list[dict],
+    cliente: str | None = None,
+) -> str:
     """Valida y cotiza un pedido sin registrarlo."""
     try:
-        solicitud = SolicitudDeCotizacion.model_validate({"items": items})
+        solicitud = SolicitudDeCotizacion.model_validate(
+            {"items": items, "cliente": cliente}
+        )
     except ValidationError as exc:
         return _error(_mensaje_validacion(exc))
 
+    cliente_frecuente = (
+        _es_cliente_frecuente(config, solicitud.cliente)
+        if solicitud.cliente is not None
+        else False
+    )
     try:
-        cotizacion = calcular_cotizacion(config, solicitud.items)
+        cotizacion = calcular_cotizacion(
+            config,
+            solicitud.items,
+            cliente_frecuente=cliente_frecuente,
+        )
     except ErrorDeNegocio as exc:
         return _error(str(exc))
 

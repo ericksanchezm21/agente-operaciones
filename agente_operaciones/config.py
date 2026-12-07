@@ -21,6 +21,8 @@ class Configuracion(BaseSettings):
     descuento_nivel_2: float = Field(default=0.10, ge=0, le=1)
     cantidad_prospecto_caliente: int = Field(default=20, ge=1)
     stock_bajo: int = Field(default=10, ge=0)
+    pedidos_para_cliente_frecuente: int = Field(default=2, ge=1)
+    descuento_cliente_frecuente: float = Field(default=0.03, ge=0, le=1)
 
 
 def cargar_configuracion() -> Configuracion:
